@@ -1,0 +1,224 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user account metadata stored privately per user.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID matching the document ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Verified user email address.",
+          "minLength": 3,
+          "maxLength": 254
+        },
+        "displayName": {
+          "type": "string",
+          "description": "User display name from authentication provider.",
+          "minLength": 0,
+          "maxLength": 120
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-updated timestamp."
+        }
+      },
+      "required": ["uid", "email", "createdAt", "updatedAt"]
+    },
+    "ProviderConfig": {
+      "title": "ProviderConfig",
+      "description": "Non-secret AI and search provider adapter settings per user.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owning user.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "provider": {
+          "type": "string",
+          "enum": ["google", "grok", "openai", "custom"],
+          "description": "Selected AI/search provider adapter."
+        },
+        "model": {
+          "type": "string",
+          "description": "Target model identifier.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "baseUrl": {
+          "type": "string",
+          "description": "Optional custom HTTPS endpoint URL.",
+          "minLength": 0,
+          "maxLength": 300
+        },
+        "searchAdapter": {
+          "type": "string",
+          "enum": ["native", "tavily", "serper", "none"],
+          "description": "Web search grounding adapter mode."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-updated timestamp."
+        }
+      },
+      "required": ["ownerId", "provider", "model", "baseUrl", "searchAdapter", "updatedAt"]
+    },
+    "DemoProduct": {
+      "title": "DemoProduct",
+      "description": "User-saved default demo product inputs for one-click demonstrations.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owning user.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "productName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "productUrl": {
+          "type": "string",
+          "format": "uri",
+          "minLength": 4,
+          "maxLength": 300
+        },
+        "featuresAndPricing": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 3000
+        },
+        "existingCustomers": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 2000
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "productName",
+        "productUrl",
+        "featuresAndPricing",
+        "existingCustomers",
+        "updatedAt"
+      ]
+    },
+    "IcpProfile": {
+      "title": "IcpProfile",
+      "description": "Saved Ideal Customer Profile, Buyer Personas, and Example Companies generated for a product.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owning user.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "productName": {
+          "type": "string",
+          "description": "Name of the analyzed product.",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "productUrl": {
+          "type": "string",
+          "format": "uri",
+          "description": "Normalized product website URL.",
+          "minLength": 4,
+          "maxLength": 300
+        },
+        "featuresAndPricing": {
+          "type": "string",
+          "description": "Summary of key product features and pricing tiers.",
+          "minLength": 10,
+          "maxLength": 3000
+        },
+        "existingCustomers": {
+          "type": "string",
+          "description": "3-5 existing customer names or short descriptions.",
+          "minLength": 4,
+          "maxLength": 2000
+        },
+        "summary": {
+          "type": "object",
+          "description": "Ideal Customer Profile Summary with Target Industries, Company Size & Stage, and Geographic & Tech Fit."
+        },
+        "personas": {
+          "type": "array",
+          "description": "List of 3 buyer persona objects with buyer role, pain points, pitch line, and reason behind choice."
+        },
+        "exampleCompanies": {
+          "type": "array",
+          "description": "List of up to 50 multi-platform scraped target companies matching the ICP with contact email, phone, tech stack signals, and social links."
+        },
+        "reasoningBreakdown": {
+          "type": "array",
+          "description": "Bulleted reasoning breakdown strings."
+        },
+        "sources": {
+          "type": "array",
+          "description": "Grounded web sources."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        }
+      },
+      "required": [
+        "ownerId",
+        "productName",
+        "productUrl",
+        "featuresAndPricing",
+        "existingCustomers",
+        "summary",
+        "personas",
+        "reasoningBreakdown",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profile documents keyed by Firebase Auth UID."
+    },
+    "/users/{userId}/settings/provider": {
+      "schema": { "$ref": "#/entities/ProviderConfig" },
+      "description": "User-specific AI and search provider configuration document."
+    },
+    "/users/{userId}/settings/demoProduct": {
+      "schema": { "$ref": "#/entities/DemoProduct" },
+      "description": "User-saved default demo product configuration."
+    },
+    "/users/{userId}/icpProfiles/{profileId}": {
+      "schema": { "$ref": "#/entities/IcpProfile" },
+      "description": "Saved ICP, Buyer Persona, and Example Company analyses owned by the user."
+    }
+  }
+}

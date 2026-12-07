@@ -1,0 +1,6 @@
+{
+  "name": "ICP Finder for Our Products",
+  "description": "Research your product website and existing customers with Google Search grounding to generate a structured Ideal Customer Profile, buyer personas, and strategic reasoning.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

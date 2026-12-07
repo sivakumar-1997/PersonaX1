@@ -1,0 +1,320 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'createdAt', 'updatedAt'])
+        && data.uid == request.auth.uid
+        && data.uid == userId
+        && isValidString(data.email, 3, 254)
+        && (!('displayName' in data) || isValidString(data.displayName, 0, 120))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidProviderConfig(data, userId) {
+      return data.keys().hasAll(['ownerId', 'provider', 'model', 'baseUrl', 'searchAdapter', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'provider', 'model', 'baseUrl', 'searchAdapter', 'updatedAt'])
+        && data.ownerId == request.auth.uid
+        && data.ownerId == userId
+        && data.provider in ['google', 'grok', 'openai', 'custom']
+        && isValidString(data.model, 1, 120)
+        && isValidString(data.baseUrl, 0, 300)
+        && data.searchAdapter in ['native', 'tavily', 'serper', 'none']
+        && data.updatedAt == request.time;
+    }
+
+    function isValidSummaryDimension(dim) {
+      return dim is map
+        && dim.keys().hasAll(['label', 'value', 'whyItFits'])
+        && dim.keys().hasOnly(['label', 'value', 'whyItFits'])
+        && isValidString(dim.label, 1, 100)
+        && isValidString(dim.value, 1, 400)
+        && isValidString(dim.whyItFits, 1, 1200);
+    }
+
+    function isValidSummary(summary) {
+      return summary is map
+        && summary.keys().hasAll(['targetIndustries', 'companySizeAndStage', 'geographicAndTechFit'])
+        && summary.keys().hasOnly(['targetIndustries', 'companySizeAndStage', 'geographicAndTechFit'])
+        && isValidSummaryDimension(summary.targetIndustries)
+        && isValidSummaryDimension(summary.companySizeAndStage)
+        && isValidSummaryDimension(summary.geographicAndTechFit);
+    }
+
+    function isValidDemoProduct(data, userId) {
+      return data.keys().hasAll([
+          'ownerId',
+          'productName',
+          'productUrl',
+          'featuresAndPricing',
+          'existingCustomers',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'productName',
+          'productUrl',
+          'featuresAndPricing',
+          'existingCustomers',
+          'updatedAt'
+        ])
+        && data.ownerId == request.auth.uid
+        && data.ownerId == userId
+        && isValidString(data.productName, 2, 120)
+        && isValidString(data.productUrl, 4, 300)
+        && isValidString(data.featuresAndPricing, 10, 3000)
+        && isValidString(data.existingCustomers, 4, 2000)
+        && data.updatedAt == request.time;
+    }
+
+    function isValidPersona(p) {
+      return p is map
+        && p.keys().hasAll(['buyerType', 'roleTitle', 'topPainPoints', 'likelyObjections', 'oneLinePitch'])
+        && p.keys().hasOnly(['buyerType', 'roleTitle', 'topPainPoints', 'likelyObjections', 'oneLinePitch', 'reasonBehindChoice'])
+        && isValidString(p.buyerType, 1, 80)
+        && isValidString(p.roleTitle, 1, 120)
+        && isValidString(p.oneLinePitch, 1, 400)
+        && (!('reasonBehindChoice' in p) || isValidString(p.reasonBehindChoice, 0, 800))
+        && p.topPainPoints is list
+        && p.topPainPoints.size() >= 1
+        && p.topPainPoints.size() <= 5
+        && p.topPainPoints[0] is string
+        && p.likelyObjections is list
+        && p.likelyObjections.size() >= 1
+        && p.likelyObjections.size() <= 5
+        && p.likelyObjections[0] is string;
+    }
+
+    function isValidSocialLinks(links) {
+      return links is map
+        && links.keys().hasOnly(['linkedin', 'x', 'instagram', 'facebook', 'github'])
+        && (!('linkedin' in links) || isValidString(links.linkedin, 0, 300))
+        && (!('x' in links) || isValidString(links.x, 0, 300))
+        && (!('instagram' in links) || isValidString(links.instagram, 0, 300))
+        && (!('facebook' in links) || isValidString(links.facebook, 0, 300))
+        && (!('github' in links) || isValidString(links.github, 0, 300));
+    }
+
+    function isValidExampleCompany(company) {
+      return company is map
+        && company.keys().hasAll(['name', 'industryAndSize', 'whyItFits'])
+        && company.keys().hasOnly([
+          'name',
+          'industryAndSize',
+          'whyItFits',
+          'website',
+          'targetBuyerRole',
+          'contactEmail',
+          'contactPhone',
+          'contactPageUrl',
+          'responseNote',
+          'scrapeStatus',
+          'discoveredVia',
+          'techStackSignal',
+          'socialLinks'
+        ])
+        && isValidString(company.name, 1, 140)
+        && isValidString(company.industryAndSize, 1, 200)
+        && isValidString(company.whyItFits, 1, 600)
+        && (!('website' in company) || isValidString(company.website, 0, 300))
+        && (!('targetBuyerRole' in company) || isValidString(company.targetBuyerRole, 0, 120))
+        && (!('contactEmail' in company) || isValidString(company.contactEmail, 0, 254))
+        && (!('contactPhone' in company) || isValidString(company.contactPhone, 0, 60))
+        && (!('contactPageUrl' in company) || isValidString(company.contactPageUrl, 0, 300))
+        && (!('responseNote' in company) || isValidString(company.responseNote, 0, 400))
+        && (!('scrapeStatus' in company) || company.scrapeStatus in ['scraped', 'partial', 'unverified'])
+        && (!('discoveredVia' in company) || isValidString(company.discoveredVia, 0, 180))
+        && (!('techStackSignal' in company) || isValidString(company.techStackSignal, 0, 300))
+        && (!('socialLinks' in company) || isValidSocialLinks(company.socialLinks));
+    }
+
+    function isValidSource(src) {
+      return src is map
+        && src.keys().hasAll(['title', 'uri'])
+        && src.keys().hasOnly(['title', 'uri'])
+        && isValidString(src.title, 1, 200)
+        && isValidString(src.uri, 4, 500);
+    }
+
+    function isValidIcpProfileFields(data, userId) {
+      return data.keys().hasAll([
+          'ownerId',
+          'productName',
+          'productUrl',
+          'featuresAndPricing',
+          'existingCustomers',
+          'summary',
+          'personas',
+          'reasoningBreakdown',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'productName',
+          'productUrl',
+          'featuresAndPricing',
+          'existingCustomers',
+          'summary',
+          'personas',
+          'exampleCompanies',
+          'reasoningBreakdown',
+          'sources',
+          'createdAt'
+        ])
+        && data.ownerId == request.auth.uid
+        && data.ownerId == userId
+        && isValidString(data.productName, 2, 120)
+        && isValidString(data.productUrl, 4, 300)
+        && isValidString(data.featuresAndPricing, 10, 3000)
+        && isValidString(data.existingCustomers, 4, 2000)
+        && isValidSummary(data.summary)
+        && data.personas is list
+        && data.personas.size() == 3
+        && isValidPersona(data.personas[0])
+        && isValidPersona(data.personas[1])
+        && isValidPersona(data.personas[2])
+        && (!('exampleCompanies' in data) || (
+          data.exampleCompanies is list
+          && data.exampleCompanies.size() <= 50
+          && (data.exampleCompanies.size() == 0 || isValidExampleCompany(data.exampleCompanies[0]))
+        ))
+        && data.reasoningBreakdown is list
+        && data.reasoningBreakdown.size() >= 1
+        && data.reasoningBreakdown.size() <= 10
+        && data.reasoningBreakdown[0] is string
+        && (!('sources' in data) || (
+          data.sources is list
+          && data.sources.size() <= 10
+          && (data.sources.size() == 0 || isValidSource(data.sources[0]))
+        ))
+        && data.createdAt is timestamp;
+    }
+
+    match /users/{userId} {
+      allow get: if isVerifiedUser() && isValidId(userId) && request.auth.uid == userId;
+      allow list: if false;
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && request.auth.uid == userId
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && request.auth.uid == userId
+        && isValidUserProfile(incoming(), userId)
+        && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'displayName', 'updatedAt'])
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if false;
+
+      match /settings/provider {
+        allow get: if isVerifiedUser()
+          && isValidId(userId)
+          && request.auth.uid == userId
+          && (resource == null || existing().ownerId == request.auth.uid);
+        allow list: if false;
+        allow create: if isVerifiedUser()
+          && isValidId(userId)
+          && request.auth.uid == userId
+          && isValidProviderConfig(incoming(), userId);
+        allow update: if isVerifiedUser()
+          && isValidId(userId)
+          && request.auth.uid == userId
+          && isValidProviderConfig(incoming(), userId)
+          && incoming().diff(existing()).affectedKeys().hasOnly(['provider', 'model', 'baseUrl', 'searchAdapter', 'updatedAt'])
+          && incoming().ownerId == existing().ownerId;
+        allow delete: if false;
+      }
+
+      match /settings/demoProduct {
+        allow get: if isVerifiedUser()
+          && isValidId(userId)
+          && request.auth.uid == userId
+          && (resource == null || existing().ownerId == request.auth.uid);
+        allow list: if false;
+        allow create: if isVerifiedUser()
+          && isValidId(userId)
+          && request.auth.uid == userId
+          && isValidDemoProduct(incoming(), userId);
+        allow update: if isVerifiedUser()
+          && isValidId(userId)
+          && request.auth.uid == userId
+          && isValidDemoProduct(incoming(), userId)
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'productName',
+            'productUrl',
+            'featuresAndPricing',
+            'existingCustomers',
+            'updatedAt'
+          ])
+          && incoming().ownerId == existing().ownerId;
+        allow delete: if isVerifiedUser()
+          && isValidId(userId)
+          && request.auth.uid == userId
+          && existing().ownerId == request.auth.uid;
+      }
+
+      match /icpProfiles/{profileId} {
+        allow get: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(profileId)
+          && request.auth.uid == userId
+          && existing().ownerId == request.auth.uid;
+        allow list: if isVerifiedUser()
+          && request.auth.uid == userId
+          && existing().ownerId == request.auth.uid;
+        allow create: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(profileId)
+          && request.auth.uid == userId
+          && isValidIcpProfileFields(incoming(), userId)
+          && incoming().createdAt == request.time;
+        allow update: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(profileId)
+          && request.auth.uid == userId
+          && isValidIcpProfileFields(incoming(), userId)
+          && incoming().diff(existing()).affectedKeys().hasOnly(['exampleCompanies'])
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt;
+        allow delete: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(profileId)
+          && request.auth.uid == userId
+          && existing().ownerId == request.auth.uid;
+      }
+    }
+  }
+}
